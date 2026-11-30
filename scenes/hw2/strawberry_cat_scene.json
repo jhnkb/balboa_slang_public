@@ -1,0 +1,47 @@
+{
+  "duration": 10.0,
+  "camera": {
+    "resolution": [
+      1024,
+      768
+    ],
+    "s": 0.45,
+    "z_near": 0.001,
+    "transform": [
+      {
+        "lookat": {
+          "position": [0, 3.0, 8.0],
+          "target": [0, 2.0, 0],
+          "up": [0, 1, 0]
+        }
+      }
+    ]
+  },
+  "light": {
+    "light_dir": [1.0, 1.0, 1.0],
+    "light_color": [1.0, 1.0, 1.0]
+  },
+  "background": [
+    0.035,
+    0.048,
+    0.075
+  ],
+  "objects": [
+    {
+      "filename": "strawberry_cat.json",
+      "material": {
+        "texture": "../../assets/strawberry_cat._low_poly/textures/Material.002_baseColor.png",
+        "Ks": [0.4, 0.4, 0.4],
+        "exponent": 64.0
+      },
+      "transform": [
+        {
+          "scale": [0.01, 0.01, 0.01]
+        },
+        {
+          "rotate_x": [90.0]
+        }
+      ]
+    }
+  ]
+}
