@@ -31,8 +31,8 @@
       "filename": "strawberry_cat.json",
       "material": {
         "texture": "../../assets/strawberry_cat._low_poly/textures/Material.002_baseColor.png",
-        "Ks": [0.4, 0.4, 0.4],
-        "exponent": 64.0
+        "Ks": [0.05, 0.05, 0.05],
+        "exponent": 128.0
       },
       "transform": [
         {

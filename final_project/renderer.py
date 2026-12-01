@@ -1,0 +1,404 @@
+import slangpy as spy
+import device
+import buffer
+import window
+import math
+from . import scene as hw2_scene
+import time
+import statistics
+import numpy as np
+import image
+from PIL import Image
+import os
+
+def interpolate_transformation(transform_keyframes, t):
+    # HW 2.4: implement this
+    # Find the two keyframes surrounding t and linearly
+    # interpolate the corresponding transformation parameters.
+    #
+    # Return a list of transformations in the same format
+    # as the "transform" field in the scene JSON.
+    if not transform_keyframes:
+        return []
+
+    interp_transforms = []
+
+    t_leftneighbor = float("-inf")
+    t_rightneighbor = float("inf")
+
+    leftneighbor = None
+    rightneighbor = None
+
+    for keyframe in transform_keyframes:
+        t_keyframe = keyframe["time"]
+
+        if t_keyframe <= t and t_leftneighbor < t_keyframe:
+            t_leftneighbor = t_keyframe
+            leftneighbor = keyframe
+        if t_keyframe >= t and t_rightneighbor > t_keyframe:
+            t_rightneighbor = t_keyframe
+            rightneighbor = keyframe
+
+    if t_leftneighbor == t_rightneighbor:
+        return rightneighbor["transform"]
+
+    if leftneighbor is None:
+        return rightneighbor["transform"]
+
+    if rightneighbor is None:
+        return leftneighbor["transform"]
+
+    t_0 = t_leftneighbor
+    t_1 = t_rightneighbor
+    w = (t-t_0)/(t_1-t_0)
+
+    #gets a list of dictionaries
+    left_transform = leftneighbor["transform"]
+    right_transform = rightneighbor["transform"]
+
+    #go through the list of dictionaries one by one at the same time
+    for left_item, right_item in zip(left_transform, right_transform):
+        new_transform = dict()
+
+        ##### SCALING #####
+        if "scale" in left_item and "scale" in right_item:
+            
+            left_scale_vals = np.array(left_item["scale"])
+            right_scale_vals = np.array(right_item["scale"])
+
+            new_scale = (1-w)*left_scale_vals + w*right_scale_vals
+            new_scale = new_scale.tolist()
+
+            new_transform["scale"] = new_scale
+
+        ##### TRANSLATRION #####
+        if "translate" in left_item and "translate" in right_item:
+
+            left_translate_vals = np.array(left_item["translate"])
+            right_translate_vals = np.array(right_item["translate"])
+
+            new_translate = (1-w)*left_translate_vals + w*right_translate_vals
+            new_translate = new_translate.tolist()
+
+            new_transform["translate"] = new_translate
+
+        ##### ROTATEX ######
+        elif "rotate_x" in left_item and "rotate_x" in right_item:
+            left_rotate_val_degree = left_item["rotate_x"][0]
+            right_rotate_val_degree = right_item["rotate_x"][0]
+
+            rotations = []
+            new_rotate = (1-w)*left_rotate_val_degree + w*right_rotate_val_degree
+            rotations.append(new_rotate)
+
+            new_transform["rotate_x"] = rotations
+
+        ##### ROTATEY ######
+        elif "rotate_y" in left_item and "rotate_y" in right_item:
+            left_rotate_val_degree = left_item["rotate_y"][0]
+            right_rotate_val_degree = right_item["rotate_y"][0]
+
+            rotations = []
+            new_rotate = (1-w)*left_rotate_val_degree + w*right_rotate_val_degree
+            rotations.append(new_rotate)
+
+            new_transform["rotate_y"] = rotations      
+
+        ##### ROTATEZ ######
+        elif "rotate_z" in left_item and "rotate_z" in right_item:
+            left_rotate_val_degree = left_item["rotate_z"][0]
+            right_rotate_val_degree = right_item["rotate_z"][0]
+
+            rotations = []
+            new_rotate = (1-w)*left_rotate_val_degree + w*right_rotate_val_degree
+            rotations.append(new_rotate)
+
+            new_transform["rotate_z"] = rotations
+
+        ##### LOOKAT #####
+        elif "lookat" in left_item and "lookat" in right_item:
+            left_position = np.array(left_item["lookat"]["position"])
+            left_target = np.array(left_item["lookat"]["target"])
+            left_up = np.array(left_item["lookat"]["up"])
+
+            right_position = np.array(right_item["lookat"]["position"])
+            right_target = np.array(right_item["lookat"]["target"])
+            right_up = np.array(right_item["lookat"]["up"])
+
+            new_position = (1-w)*left_position + w*right_position
+            new_target = (1-w)*left_target + w*right_target
+            new_up = (1-w)*left_up + w*right_up
+
+            new_position = list(new_position)
+            new_target = list(new_target)
+            new_up = list(new_up)
+
+            new_transform["lookat"] = {
+                "position": new_position,
+                "target": new_target,
+                "up": new_up
+            }
+
+        if new_transform:
+            interp_transforms.append(new_transform)
+
+    return interp_transforms
+
+def create_Kd_texture(slang_device, material, scene_dir):
+    if 'texture' in material:
+        filename = os.path.join(scene_dir, material['texture'])
+        rgba = np.asarray(
+            Image.open(filename).convert('RGBA'),
+            dtype=np.uint8)
+    else:
+        color = material['Kd']
+        rgba = np.array(
+            [[[*color, 1.0]]], dtype=np.float32)
+        rgba = np.uint8(np.round(np.clip(rgba, 0, 1) * 255))
+
+    height, width = rgba.shape[:2]
+
+    return slang_device.create_texture(
+        width=width,
+        height=height,
+        format=spy.Format.rgba8_unorm_srgb,
+        usage=spy.TextureUsage.shader_resource,
+        data=np.array(rgba, dtype=np.uint8, copy=True, order='C').ravel()
+    )
+
+def render(args):
+    slang_device = spy.create_device()
+    program = slang_device.load_program(
+        "final_project/shaders/stylized.slang",
+        ["vertex_main", "fragment_main"]
+    )
+    outline_program = slang_device.load_program(
+        "final_project/shaders/outline.slang",
+        ["vertex_main", "fragment_main"]
+    )
+
+    scene = hw2_scene.parse_scene(args.scene)
+    camera = scene.camera
+    width = camera.resolution[0]
+    height = camera.resolution[1]
+    a = width / height
+
+    # Upload meshes to GPU
+    gpu_meshes = []
+    for mesh in scene.meshes:
+        vertices = buffer.structured_typed_buffer_from_numpy(
+            slang_device, mesh.vertices, 'float3')
+        vertex_normals = buffer.structured_typed_buffer_from_numpy(
+            slang_device, mesh.vertex_normals, 'float3')
+        vertex_uvs = buffer.structured_typed_buffer_from_numpy(
+            slang_device, mesh.vertex_uvs, 'float2')
+        indices_host = np.ascontiguousarray(
+            mesh.faces.reshape(-1), dtype=np.uint32)
+        indices = slang_device.create_buffer(
+            size=indices_host.nbytes,
+            usage=spy.BufferUsage.index_buffer,
+            data=indices_host
+        )
+
+        render_state = spy.RenderState({
+            'viewports': [spy.Viewport.from_size(width, height)],
+            'scissor_rects': [spy.ScissorRect.from_size(width, height)],
+            'index_buffer': spy.BufferOffsetPair(indices),
+            'index_format': spy.IndexFormat.uint32,
+        })
+
+        gpu_meshes.append({
+            'vertices': vertices,
+            'indices': indices,
+            'vertex_normals': vertex_normals,
+            'vertex_uvs': vertex_uvs,
+            'render_state': render_state
+        })
+
+    color_image = slang_device.create_texture(
+        width=width,
+        height=height,
+        format=spy.Format.rgba32_float,
+        usage=(spy.TextureUsage.render_target |
+               spy.TextureUsage.shader_resource |
+               spy.TextureUsage.copy_source)
+    )
+
+    depth_image = slang_device.create_texture(
+        width=width,
+        height=height,
+        format=spy.Format.d32_float,
+        usage=spy.TextureUsage.depth_stencil
+    )
+    color_view = color_image.create_view()
+    depth_view = depth_image.create_view()
+
+    pipeline = slang_device.create_render_pipeline(
+        program=program,
+        input_layout=None,
+        primitive_topology=spy.PrimitiveTopology.triangle_list,
+        targets=[
+            spy.ColorTargetDesc({"format": color_image.format})
+        ],
+        depth_stencil=spy.DepthStencilDesc({
+            "format": spy.Format.d32_float,
+            "depth_test_enable": True,
+            "depth_write_enable": True,
+            "depth_func": spy.ComparisonFunc.less,
+        }),
+        rasterizer=spy.RasterizerDesc({
+            "cull_mode": spy.CullMode.none
+        }),
+    )
+
+    outline_pipeline = slang_device.create_render_pipeline(
+        program=outline_program,
+        input_layout=None,
+        primitive_topology=spy.PrimitiveTopology.triangle_list,
+        targets=[
+            spy.ColorTargetDesc({"format": color_image.format})
+        ],
+        depth_stencil=spy.DepthStencilDesc({
+            "format": spy.Format.d32_float,
+            "depth_test_enable": True,
+            "depth_write_enable": True,
+            "depth_func": spy.ComparisonFunc.less,
+        }),
+        rasterizer=spy.RasterizerDesc({
+            "cull_mode": spy.CullMode.front
+        }),
+    )
+
+    render_pass_desc = spy.RenderPassDesc({
+        'color_attachments': [
+            spy.RenderPassColorAttachment({
+                'view': color_view,
+                'load_op': spy.LoadOp.clear,
+                'store_op': spy.StoreOp.store,
+                'clear_value': spy.float4(\
+                    scene.background[0],
+                    scene.background[1], 
+                    scene.background[2], 1.0),
+            })
+        ],
+        'depth_stencil_attachment': spy.RenderPassDepthStencilAttachment({
+            'view': depth_view,
+            'depth_load_op': spy.LoadOp.clear,
+            'depth_store_op': spy.StoreOp.dont_care,
+            'depth_clear_value': 1.0,
+        }),
+    })
+
+    clip_projection = np.array([
+        [1 / (camera.s * a), 0, 0, 0],
+        [0, 1 / camera.s, 0, 0],
+        [0, 0, -1, -camera.z_near],
+        [0, 0, -1, 0],
+    ], dtype=np.float32)
+
+    Kd_textures = [
+        create_Kd_texture(slang_device,
+                          mesh.material,
+                          os.path.dirname(args.scene))
+        for mesh in scene.meshes
+    ]
+
+    Kd_sampler = slang_device.create_sampler()
+
+    def render_frame(command_encoder, t):
+        t = t % scene.duration
+        # HW 2.7 TODO: compute cam_to_world and view matrix
+        # remember to handle animation if keyframes exist
+        cam_to_world = np.zeros((4, 4), dtype=np.float32)
+        view_matrix = np.zeros((4, 4), dtype=np.float32)
+
+        if camera.transform_keyframes:
+            camera_transforms = interpolate_transformation(camera.transform_keyframes, t)
+            cam_to_world = hw2_scene.compose_transformations(camera_transforms)
+        else:
+            cam_to_world = camera.cam_to_world
+
+        view_matrix = np.linalg.inv(cam_to_world)
+
+        render_pass = command_encoder.begin_render_pass(render_pass_desc)
+
+        for mesh, gpu_mesh, Kd_texture in zip(scene.meshes, gpu_meshes, Kd_textures):
+            # HW 2.7 TODO: compute the model matrix
+            # remember to handle animation if keyframes exist
+            model_matrix = np.zeros((4, 4), dtype=np.float32)
+
+            # check if the mesh has animation keyframes
+            if mesh.transform_keyframes:
+                mesh_transforms = interpolate_transformation(mesh.transform_keyframes, t)
+                model_matrix = hw2_scene.compose_transformations(mesh_transforms)
+            #if there are no keyframes, then it doesnt move, use the mesh orig M matrix
+            else:
+                model_matrix = mesh.model_matrix
+
+            normal_matrix = np.linalg.inv(model_matrix[:3, :3]).T
+            normal_matrix = np.asarray(normal_matrix, dtype=np.float32)
+
+            MVP = clip_projection @ view_matrix @ model_matrix
+
+            root = render_pass.bind_pipeline(pipeline)
+            cursor = spy.ShaderCursor(root)
+
+            cursor.find_field("MVP").write(spy.float4x4(MVP))
+            cursor.find_field("model_matrix").write(spy.float4x4(model_matrix))
+            cursor.find_field("normal_matrix").write(spy.float3x3(normal_matrix))
+            cursor.find_field("vertices").write(gpu_mesh['vertices'])
+            cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
+            cursor.find_field("vertex_uvs").write(gpu_mesh['vertex_uvs'])
+
+            cursor.find_field("light_dir").write(spy.float3(scene.light_dir))
+            cursor.find_field("light_color").write(spy.float3(scene.light_color))
+            cursor.find_field("camera_position").write(
+                spy.float3(cam_to_world[:3, 3]))
+
+            cursor.find_field("Kd_texture").write(Kd_texture)
+            cursor.find_field("Kd_sampler").write(Kd_sampler)
+            cursor.find_field("Ks").write(spy.float3(mesh.material['Ks']))
+            cursor.find_field("exponent").write(mesh.material['exponent'])
+
+            render_pass.set_render_state(gpu_mesh['render_state'])
+            render_pass.draw_indexed(spy.DrawArguments({
+                "vertex_count": 3 * len(mesh.faces),
+                "instance_count": 1,
+                "start_index_location": 0,
+            }))
+
+            root = render_pass.bind_pipeline(outline_pipeline)
+            cursor = spy.ShaderCursor(root)
+
+            cursor.find_field("MVP").write(spy.float4x4(MVP))
+            cursor.find_field("vertices").write(gpu_mesh['vertices'])
+            cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
+
+            render_pass.set_render_state(gpu_mesh['render_state'])
+            render_pass.draw_indexed(spy.DrawArguments({
+                "vertex_count": 3 * len(mesh.faces),
+                "instance_count": 1,
+                "start_index_location": 0,
+            }))
+
+        render_pass.end()
+
+    if args.output == None:
+        app = window.App(slang_device, color_image)
+        vars = {'time': 0.0}
+        def update(t, vars):
+            vars['time'] = t
+            return vars
+
+        def render(command_encoder, vars, img):
+            render_frame(command_encoder, vars['time'])
+
+        app.run(vars, render, update)
+    else:
+        t = args.time % scene.duration if hasattr(args, 'time') else 0.0
+        command_encoder = slang_device.create_command_encoder()
+        render_frame(command_encoder, t)
+        slang_device.submit_command_buffer(
+            command_encoder.finish()
+        )
+        image.save_png(args.output, color_image.to_numpy())
