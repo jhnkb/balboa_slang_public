@@ -1,0 +1,51 @@
+{
+  "duration": 10.0,
+  "camera": {
+    "resolution": [
+      1024,
+      768
+    ],
+    "s": 0.45,
+    "z_near": 0.001,
+    "transform": [
+      {
+        "lookat": {
+          "position": [0, 3.0, 8.0],
+          "target": [0, 2.0, 0],
+          "up": [0, 1, 0]
+        }
+      }
+    ]
+  },
+  "light": {
+    "light_dir": [1.0, 1.0, 1.0],
+    "light_color": [1.0, 1.0, 1.0]
+  },
+  "background": [
+    0.035,
+    0.048,
+    0.075
+  ],
+  "objects": [
+    {
+      "filename": "../assets/Leaves_1.ply",
+      "material": {
+        "Kd": [0.949, 0.655, 0.710],
+        "Ks": [0.0, 0.0, 0.0],
+        "exponent": 64.0,
+        "outline_thickness": 0.03,
+        "bounce_amplitude": 0.06,
+        "bounce_frequency": 0.5
+      }
+    },
+    {
+      "filename": "../assets/Trunk_1.ply",
+      "material": {
+        "Kd": [0.588, 0.424, 0.314],
+        "Ks": [0.0, 0.0, 0.0],
+        "exponent": 64.0,
+        "outline_thickness": 0.02
+      }
+    }
+  ]
+}

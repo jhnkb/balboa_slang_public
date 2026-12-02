@@ -335,6 +335,15 @@ def render(args):
             else:
                 model_matrix = mesh.model_matrix
 
+            amplitude = mesh.material['bounce_amplitude']
+            frequency = mesh.material['bounce_frequency']
+
+            if amplitude > 0:
+                translation_matrix = np.eye(4, dtype=np.float32)
+                y = amplitude * math.sin(2 * math.pi * frequency * t)
+                translation_matrix[1][3] = y
+                model_matrix = translation_matrix @ model_matrix
+
             normal_matrix = np.linalg.inv(model_matrix[:3, :3]).T
             normal_matrix = np.asarray(normal_matrix, dtype=np.float32)
 
@@ -367,19 +376,21 @@ def render(args):
                 "start_index_location": 0,
             }))
 
-            root = render_pass.bind_pipeline(outline_pipeline)
-            cursor = spy.ShaderCursor(root)
+            if mesh.material['outline_thickness'] > 0:
+                root = render_pass.bind_pipeline(outline_pipeline)
+                cursor = spy.ShaderCursor(root)
 
-            cursor.find_field("MVP").write(spy.float4x4(MVP))
-            cursor.find_field("vertices").write(gpu_mesh['vertices'])
-            cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
+                cursor.find_field("MVP").write(spy.float4x4(MVP))
+                cursor.find_field("vertices").write(gpu_mesh['vertices'])
+                cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
+                cursor.find_field("thickness").write(mesh.material['outline_thickness'])
 
-            render_pass.set_render_state(gpu_mesh['render_state'])
-            render_pass.draw_indexed(spy.DrawArguments({
-                "vertex_count": 3 * len(mesh.faces),
-                "instance_count": 1,
-                "start_index_location": 0,
-            }))
+                render_pass.set_render_state(gpu_mesh['render_state'])
+                render_pass.draw_indexed(spy.DrawArguments({
+                    "vertex_count": 3 * len(mesh.faces),
+                    "instance_count": 1,
+                    "start_index_location": 0,
+                }))
 
         render_pass.end()
 

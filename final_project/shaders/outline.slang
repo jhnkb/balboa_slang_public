@@ -10,10 +10,10 @@ StructuredBuffer<float3> vertices;
 StructuredBuffer<float3> vertex_normals;
 
 uniform float4x4 MVP;
+uniform float thickness;
 
 [shader("vertex")]
 float4 vertex_main(uint vid : SV_VertexID) : SV_Position {
-    float thickness = 4.0;
 
     float3 p = vertices[vid];
     float3 vertex_normal = vertex_normals[vid];

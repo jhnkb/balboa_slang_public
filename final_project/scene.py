@@ -316,6 +316,9 @@ def parse_scene(filename : str) -> Scene:
                 'Kd': [0.5, 0.5, 0.5],
                 'Ks': [0.5, 0.5, 0.5],
                 'exponent': 32.0,
+                'outline_thickness': 0.0,
+                'bounce_amplitude': 0.0,
+                'bounce_frequency': 0.5,
                 **obj.get('material', {})
             }
             meshes.append(mesh)
