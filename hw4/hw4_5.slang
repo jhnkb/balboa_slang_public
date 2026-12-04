@@ -180,19 +180,31 @@ void project_constraints(uint tid : SV_DispatchThreadID,
 
         // LASTLY, do tangential corrections
 
-        // direction and distance of sideways movement
+        // direction and distance of sideways movement 
+
+        // -- REMOVING THE NORMAL MOVEMENT FROM THE TOTAL MOVEMENT -- //
+        // displacement: 
+        // (curr_position - old_positions[tid])
+        // how much of that movement was in normal direction: 
+        // dot(curr_position-old_positions[tid], normal) * normal)
         float3 tangent = (curr_position - old_positions[tid]) - (dot(curr_position-old_positions[tid], normal) * normal);
-        // how fat the particle moved sideways
+        // how far the particle moved sideways
         float tangent_length = length(tangent);
         // just the dir of sideways movement (len of 1)
         float3 tangent_dir = tangent/tangent_length;
 
-        // static friction
+        // static friction (will prevent sliding sideways movement)
+        // we are essentially asking is the sideways movement small enough that friction can completely prevent it?
+
+        // maximum amount of sideways movement a static friction can cancel:
+        // static_friction * penetration_depth
+
         if (tangent_length <= static_friction * penetration_depth){
             // move back to the old position in the tangent direction completely
+            // as if sideways movement has not happened
             curr_position -= tangent;
         } 
-        // kinetic friction 
+        // kinetic friction (reduces sliding that is already occuring)
         else {
             // move back to the old position in the tangent dir
             // by the amount of kinetic_friction * penetration depth

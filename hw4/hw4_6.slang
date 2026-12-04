@@ -134,20 +134,39 @@ void detect_collision(uint tid : SV_DispatchThreadID,
         }
     }
 
-    // now handle meshes
+    //--- HANDLING MESHES ---//
+
+    // max distance at which were interested in finding a tri
+    // contact margin: provides addtnl buffer for early detection
+    // collision_distance: determines the actual collision correction bndry
     float minimal_distance = contact_margin + collision_distance;
+
+    // where we store the closest triangle
+    // ClosestPoint stores:
+    //           - position (closest point on the tri to particle)
+    //           - barycentric coords (used to interpolate vertex normal)     
     ClosestPoint closest;
+
+    // index of the closest tri 
+    // closest triasngle found so far
     int triangle_index = -1;
-    
+
+    // start at root node
+    // bvh node currently being processed
     int bvh_index = 0;
+
+    // traverse the BVH
     while (bvh_index >= 0 && bvh_index < int(num_bvh_nodes)) {
         BVHNode currNode = bvh_nodes[bvh_index];
 
         // float point_aabb_distance(float3 x, float3 bmin, float3 bmax)
+        // calculate the shortest deistance between position of par
+        // and the current BVH bounding box
         float particle_bvh_distance = point_aabb_distance(position,
                                                          currNode.bbox_min,
                                                          currNode.bbox_max);
         
+        // if the distance ^ is too far go to next subtree                                                
         if (particle_bvh_distance > minimal_distance){
             bvh_index = currNode.next_index;
         } else {
@@ -178,7 +197,8 @@ void detect_collision(uint tid : SV_DispatchThreadID,
                     // UNSIGNED SDF
                     float distance = length(position - curr_closest.position);
 
-                    //update our minimal distance
+                    // update our minimal distance
+                    // and keep track of the closest triangle
                     if (distance < minimal_distance){
                         minimal_distance = distance;
                         closest = curr_closest;
@@ -190,17 +210,27 @@ void detect_collision(uint tid : SV_DispatchThreadID,
         }
     }
 
+    // once the closest triangle is found, turn it into a contact plane
+
+    // check if triangle was found
+    // check that it isnt -1 
     if (triangle_index >= 0) {
+
+        // get triangles vertices
         uint3 tri_indexes = mesh_triangles[triangle_index];
 
         float3 p0 = mesh_vertices[tri_indexes.x];
         float3 p1 = mesh_vertices[tri_indexes.y];
         float3 p2 = mesh_vertices[tri_indexes.z];
 
+        // get vertex normals
+        // assumed to be properly oriented already
         float3 n0 = mesh_vertex_normals[tri_indexes.x];
         float3 n1 = mesh_vertex_normals[tri_indexes.y];
         float3 n2 = mesh_vertex_normals[tri_indexes.z];
 
+        // get barycentric coordinates
+        // weights associated with each verte of the triangle
         float b0 = closest.bary.x;
         float b1 = closest.bary.y;
         float b2 = closest.bary.z;
@@ -209,8 +239,11 @@ void detect_collision(uint tid : SV_DispatchThreadID,
         float3 ng = normalize(cross(p1 - p0, p2 - p0));
 
         // phong normal
+        // "we are under the assumption that the vertex normals themselves
+        // are properly oriented"
         float3 ns = normalize(b0 * n0 + b1 * n1 + b2 * n2);
 
+        // makes sure that the face normal points outward
         if (dot(ng, ns) < 0.0){
             ng = -ng;
         }
