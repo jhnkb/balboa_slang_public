@@ -166,26 +166,12 @@ def create_Kd_texture(slang_device, material, scene_dir):
         data=np.array(rgba, dtype=np.uint8, copy=True, order='C').ravel()
     )
 
-def render(args):
-    slang_device = spy.create_device()
-    program = slang_device.load_program(
-        "final_project/shaders/stylized.slang",
-        ["vertex_main", "fragment_main"]
-    )
-    outline_program = slang_device.load_program(
-        "final_project/shaders/outline.slang",
-        ["vertex_main", "fragment_main"]
-    )
-
-    scene = hw2_scene.parse_scene(args.scene)
-    camera = scene.camera
-    width = camera.resolution[0]
-    height = camera.resolution[1]
-    a = width / height
-
-    # Upload meshes to GPU
-    gpu_meshes = []
-    for mesh in scene.meshes:
+def create_gpu_mesh(
+    slang_device: spy.Device,
+    mesh: hw2_scene.TriangleMesh,
+    width: int,
+    height: int
+) -> dict:
         vertices = buffer.structured_typed_buffer_from_numpy(
             slang_device, mesh.vertices, 'float3')
         vertex_normals = buffer.structured_typed_buffer_from_numpy(
@@ -207,13 +193,49 @@ def render(args):
             'index_format': spy.IndexFormat.uint32,
         })
 
-        gpu_meshes.append({
+        return {
             'vertices': vertices,
             'indices': indices,
             'vertex_normals': vertex_normals,
             'vertex_uvs': vertex_uvs,
-            'render_state': render_state
-        })
+            'render_state': render_state,
+            'face_count': len(mesh.faces)
+        }
+    
+
+def render(args):
+    slang_device = spy.create_device()
+    program = slang_device.load_program(
+        "final_project/shaders/stylized.slang",
+        ["vertex_main", "fragment_main"]
+    )
+    outline_program = slang_device.load_program(
+        "final_project/shaders/outline.slang",
+        ["vertex_main", "fragment_main"]
+    )
+
+    scene = hw2_scene.parse_scene(args.scene)
+    camera = scene.camera
+    width = camera.resolution[0]
+    height = camera.resolution[1]
+    a = width / height
+
+    # Upload meshes to GPU
+    gpu_meshes = []
+    for mesh in scene.meshes:
+        mesh_center_pos = np.mean(mesh.vertices, axis=0)
+        mesh_center_pos_homog = np.append(mesh_center_pos, 1)
+        medium = None
+        low = None
+        high = create_gpu_mesh(slang_device, mesh, width, height)
+        if mesh.lod_medium is not None:
+            medium = create_gpu_mesh(slang_device, mesh.lod_medium, width, height)
+        if mesh.lod_low is not None:
+            low = create_gpu_mesh(slang_device, mesh.lod_low, width, height)
+
+        dictionary = {'high': high, 'medium': medium, 'low': low, 'center': mesh_center_pos_homog}
+
+        gpu_meshes.append(dictionary)
 
     color_image = slang_device.create_texture(
         width=width,
@@ -344,6 +366,24 @@ def render(args):
                 translation_matrix[1][3] = y
                 model_matrix = translation_matrix @ model_matrix
 
+            camera_pos = cam_to_world[:3,3]
+            mesh_center_pos_homog = gpu_mesh['center']
+            mesh_center_model = model_matrix @ mesh_center_pos_homog
+            mesh_center = mesh_center_model[:3]
+
+            camera_mesh_distance = np.linalg.norm(camera_pos - mesh_center)
+
+            selected_gpu_mesh = gpu_mesh['high']
+
+            if camera_mesh_distance < 5:
+                selected_gpu_mesh = gpu_mesh['high']
+            elif camera_mesh_distance >= 5 and camera_mesh_distance < 10 and gpu_mesh['medium'] is not None:
+                selected_gpu_mesh = gpu_mesh['medium']
+            elif camera_mesh_distance >= 10 and gpu_mesh['low'] is not None:
+                selected_gpu_mesh = gpu_mesh['low']
+
+            print(camera_mesh_distance, selected_gpu_mesh['face_count'])
+
             normal_matrix = np.linalg.inv(model_matrix[:3, :3]).T
             normal_matrix = np.asarray(normal_matrix, dtype=np.float32)
 
@@ -355,9 +395,9 @@ def render(args):
             cursor.find_field("MVP").write(spy.float4x4(MVP))
             cursor.find_field("model_matrix").write(spy.float4x4(model_matrix))
             cursor.find_field("normal_matrix").write(spy.float3x3(normal_matrix))
-            cursor.find_field("vertices").write(gpu_mesh['vertices'])
-            cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
-            cursor.find_field("vertex_uvs").write(gpu_mesh['vertex_uvs'])
+            cursor.find_field("vertices").write(selected_gpu_mesh['vertices'])
+            cursor.find_field("vertex_normals").write(selected_gpu_mesh['vertex_normals'])
+            cursor.find_field("vertex_uvs").write(selected_gpu_mesh['vertex_uvs'])
 
             cursor.find_field("light_dir").write(spy.float3(scene.light_dir))
             cursor.find_field("light_color").write(spy.float3(scene.light_color))
@@ -369,9 +409,9 @@ def render(args):
             cursor.find_field("Ks").write(spy.float3(mesh.material['Ks']))
             cursor.find_field("exponent").write(mesh.material['exponent'])
 
-            render_pass.set_render_state(gpu_mesh['render_state'])
+            render_pass.set_render_state(selected_gpu_mesh['render_state'])
             render_pass.draw_indexed(spy.DrawArguments({
-                "vertex_count": 3 * len(mesh.faces),
+                "vertex_count": 3 * selected_gpu_mesh['face_count'],
                 "instance_count": 1,
                 "start_index_location": 0,
             }))
@@ -381,13 +421,13 @@ def render(args):
                 cursor = spy.ShaderCursor(root)
 
                 cursor.find_field("MVP").write(spy.float4x4(MVP))
-                cursor.find_field("vertices").write(gpu_mesh['vertices'])
-                cursor.find_field("vertex_normals").write(gpu_mesh['vertex_normals'])
+                cursor.find_field("vertices").write(selected_gpu_mesh['vertices'])
+                cursor.find_field("vertex_normals").write(selected_gpu_mesh['vertex_normals'])
                 cursor.find_field("thickness").write(mesh.material['outline_thickness'])
 
-                render_pass.set_render_state(gpu_mesh['render_state'])
+                render_pass.set_render_state(selected_gpu_mesh['render_state'])
                 render_pass.draw_indexed(spy.DrawArguments({
-                    "vertex_count": 3 * len(mesh.faces),
+                    "vertex_count": 3 * selected_gpu_mesh['face_count'],
                     "instance_count": 1,
                     "start_index_location": 0,
                 }))

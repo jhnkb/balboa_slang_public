@@ -35,6 +35,8 @@ class TriangleMesh:
         self.model_matrix = model_matrix
         self.transform_keyframes = transform_keyframes
         self.material = material
+        self.lod_medium: TriangleMesh | None = None
+        self.lod_low: TriangleMesh | None = None
 
     def __repr__(self):
         return (
@@ -307,6 +309,12 @@ def parse_scene(filename : str) -> Scene:
         for obj in scene['objects']:
             mesh_filename = os.path.join(scene_dir, obj['filename'])
             mesh = parse_triangle_mesh(mesh_filename)
+            if 'lod_medium' in obj:
+                mesh_filename = os.path.join(scene_dir, obj['lod_medium'])
+                mesh.lod_medium = parse_triangle_mesh(mesh_filename)
+            if 'lod_low' in obj:
+                mesh_filename = os.path.join(scene_dir, obj['lod_low'])
+                mesh.lod_low = parse_triangle_mesh(mesh_filename)
             if 'transform' in obj:
                 mesh.model_matrix = compose_transformations(obj['transform'])
             if 'transform_keyframes' in obj:

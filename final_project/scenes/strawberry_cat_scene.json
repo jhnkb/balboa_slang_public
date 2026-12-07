@@ -28,7 +28,7 @@
   ],
   "objects": [
     {
-      "filename": "strawberry_cat.json",
+      "filename": "../assets/strawberry_cat.json",
       "material": {
         "texture": "../../assets/strawberry_cat._low_poly/textures/Material.002_baseColor.png",
         "Ks": [0.05, 0.05, 0.05],

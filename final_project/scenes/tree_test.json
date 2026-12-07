@@ -7,13 +7,42 @@
     ],
     "s": 0.45,
     "z_near": 0.001,
-    "transform": [
-      {
-        "lookat": {
-          "position": [0, 3.0, 8.0],
-          "target": [0, 2.0, 0],
-          "up": [0, 1, 0]
-        }
+  "transform_keyframes": [
+    {
+        "time": 0.0,
+        "transform": [
+            {
+                "lookat": {
+                    "position": [0, 2, 15],
+                    "target": [0, 2, 0],
+                    "up": [0, 1, 0]
+                }
+            }
+        ]
+    },
+    {
+        "time": 5.0,
+        "transform": [
+            {
+                "lookat": {
+                    "position": [0, 2, 3],
+                    "target": [0, 2, 0],
+                    "up": [0, 1, 0]
+                }
+            }
+        ]
+    },
+    {
+        "time": 10.0,
+        "transform": [
+            {
+                "lookat": {
+                    "position": [0, 2, 15],
+                    "target": [0, 2, 0],
+                    "up": [0, 1, 0]
+                }
+            }
+        ]
       }
     ]
   },
@@ -29,12 +58,14 @@
   "objects": [
     {
       "filename": "../assets/Leaves_1.ply",
+      "lod_medium": "../assets/Leaves_1_medium.ply",
+      "lod_low": "../assets/Leaves_1_low.ply",
       "material": {
         "Kd": [0.949, 0.655, 0.710],
         "Ks": [0.0, 0.0, 0.0],
         "exponent": 64.0,
         "outline_thickness": 0.03,
-        "bounce_amplitude": 0.06,
+        "bounce_amplitude": 0.15,
         "bounce_frequency": 0.5
       }
     },
