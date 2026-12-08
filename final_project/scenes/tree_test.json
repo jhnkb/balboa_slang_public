@@ -64,7 +64,7 @@
         "Kd": [0.949, 0.655, 0.710],
         "Ks": [0.0, 0.0, 0.0],
         "exponent": 64.0,
-        "outline_thickness": 0.03,
+        "outline_thickness": 0.1,
         "bounce_amplitude": 0.15,
         "bounce_frequency": 0.5
       }

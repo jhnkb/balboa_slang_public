@@ -1,0 +1,49 @@
+{
+  "duration": 10.0,
+  "camera": {
+    "resolution": [
+      1024,
+      768
+    ],
+    "s": 0.45,
+    "z_near": 0.001,
+  "transform": [
+        {
+    "lookat": {
+        "position": [0, 4, 20],
+        "target": [0, 1, 0],
+        "up": [0, 1, 0]
+            }
+        }
+    ]
+  },
+  "light": {
+    "light_dir": [1.0, 1.0, 1.0],
+    "light_color": [1.0, 1.0, 1.0]
+  },
+  "background": [
+    0.035,
+    0.048,
+    0.075
+  ],
+  "objects": [
+    {
+      "filename": "../assets/Mountain_1.ply",
+      "material": {
+        "Kd": [0.698, 0.659, 0.780],
+        "Ks": [0.0, 0.0, 0.0],
+        "exponent": 64.0,
+        "outline_thickness": 0.03
+      }
+    },
+    {
+      "filename": "../assets/Snowcap_1.ply",
+      "material": {
+        "Kd": [0.878, 0.910, 0.961],
+        "Ks": [0.0, 0.0, 0.0],
+        "exponent": 64.0,
+        "outline_thickness": 0.02
+      }
+    }
+  ]
+}

@@ -213,6 +213,10 @@ def render(args):
         "final_project/shaders/outline.slang",
         ["vertex_main", "fragment_main"]
     )
+    title_program = slang_device.load_program(
+            "final_project/shaders/title.slang",
+            ["vertex_main", "fragment_main"]
+    )
 
     scene = hw2_scene.parse_scene(args.scene)
     camera = scene.camera
@@ -291,6 +295,37 @@ def render(args):
         }),
     )
 
+    title_pipeline = slang_device.create_render_pipeline(
+        program=title_program,
+        input_layout=None,
+        primitive_topology=spy.PrimitiveTopology.triangle_list,
+        targets=[
+            spy.ColorTargetDesc({
+                "format": color_image.format,
+                "enable_blend": True,
+                "color": spy.AspectBlendDesc({
+                    "src_factor": spy.BlendFactor.src_alpha,
+                    "dst_factor": spy.BlendFactor.inv_src_alpha,
+                    "op": spy.BlendOp.add
+                }),
+                "alpha": spy.AspectBlendDesc({
+                    "src_factor": spy.BlendFactor.one,
+                    "dst_factor": spy.BlendFactor.inv_src_alpha,
+                    "op": spy.BlendOp.add
+                })
+            })
+        ],
+        depth_stencil=spy.DepthStencilDesc({
+            "format": spy.Format.d32_float,
+            "depth_test_enable": False,
+            "depth_write_enable": False,
+            "depth_func": spy.ComparisonFunc.less,
+        }),
+        rasterizer=spy.RasterizerDesc({
+            "cull_mode": spy.CullMode.none
+        }),
+    )
+
     render_pass_desc = spy.RenderPassDesc({
         'color_attachments': [
             spy.RenderPassColorAttachment({
@@ -326,6 +361,18 @@ def render(args):
     ]
 
     Kd_sampler = slang_device.create_sampler()
+
+    title_texture = create_Kd_texture(
+        slang_device,
+        {"texture": "../assets/title.png"},
+        os.path.dirname(args.scene)
+    )
+
+    title_render_state = spy.RenderState({
+        'viewports': [spy.Viewport.from_size(width, height)],
+        'scissor_rects': [spy.ScissorRect.from_size(width, height)]
+    })
+
 
     def render_frame(command_encoder, t):
         t = t % scene.duration
@@ -382,8 +429,6 @@ def render(args):
             elif camera_mesh_distance >= 10 and gpu_mesh['low'] is not None:
                 selected_gpu_mesh = gpu_mesh['low']
 
-            print(camera_mesh_distance, selected_gpu_mesh['face_count'])
-
             normal_matrix = np.linalg.inv(model_matrix[:3, :3]).T
             normal_matrix = np.asarray(normal_matrix, dtype=np.float32)
 
@@ -431,6 +476,22 @@ def render(args):
                     "instance_count": 1,
                     "start_index_location": 0,
                 }))
+
+        # Render title card
+        root = render_pass.bind_pipeline(title_pipeline)
+        cursor = spy.ShaderCursor(root)
+
+        cursor.find_field("title_texture").write(title_texture)
+        cursor.find_field("title_sampler").write(Kd_sampler)
+        opacity = min(max((t - 10.0) / 2.0, 0.0), 1.0)
+        cursor.find_field("opacity").write(opacity)
+
+        render_pass.set_render_state(title_render_state)
+
+        render_pass.draw(spy.DrawArguments({
+            "vertex_count": 6,
+            "instance_count": 1
+        }))
 
         render_pass.end()
 

@@ -1,21 +1,35 @@
 {
   "duration": 10.0,
   "camera": {
-    "resolution": [
-      1024,
-      768
-    ],
-    "s": 0.45,
-    "z_near": 0.001,
-    "transform": [
-      {
-        "lookat": {
-          "position": [0, 3.0, 8.0],
-          "target": [0, 2.0, 0],
-          "up": [0, 1, 0]
-        }
-      }
-    ]
+      "resolution": [1920, 1080],
+      "s": 0.45,
+      "z_near": 0.01,
+      "transform_keyframes": [
+          {
+              "time": 0.0,
+              "transform": [
+                  {
+                      "lookat": {
+                          "position": [0, 35, 30],
+                          "target": [0, 0, -10],
+                          "up": [0, 1, 0]
+                      }
+                  }
+              ]
+          },
+          {
+              "time": 10.0,
+              "transform": [
+                  {
+                      "lookat": {
+                          "position": [0, 6, 18],
+                          "target": [0, 2, 0],
+                          "up": [0, 1, 0]
+                      }
+                  }
+              ]
+          }
+      ]
   },
   "light": {
     "light_dir": [1.0, 1.0, 1.0],
