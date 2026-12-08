@@ -1,6 +1,7 @@
 import numpy as np
 import trimesh
 import time
+import sys
 
 def calculate_plane(p0: np.ndarray, p1: np.ndarray, p2: np.ndarray):
     e1 = p1-p0
@@ -169,7 +170,7 @@ def simplify_mesh(
 
     return vertices, faces
 
-mesh = trimesh.load_mesh("final_project/assets/Leaves_1.ply", process=False)
+mesh = trimesh.load_mesh(sys.argv[1], process=False)
 
 vertices = mesh.vertices.copy()
 faces = mesh.faces.copy()
@@ -177,7 +178,7 @@ faces = mesh.faces.copy()
 print("Original vertices:", len(vertices))
 print("Original faces:", len(faces))
 
-target_faces = int(len(faces) * 0.25)
+target_faces = int(len(faces) * float(sys.argv[2]))
 
 start = time.perf_counter()
 
@@ -201,4 +202,4 @@ simplified_mesh.remove_unreferenced_vertices()
 print("Final vertices:", len(simplified_mesh.vertices))
 print("Final faces:", len(simplified_mesh.faces))
 
-simplified_mesh.export("final_project/assets/Leaves_1_low.ply")
+simplified_mesh.export(sys.argv[3])

@@ -138,13 +138,10 @@ for i in range(NUM_TREES):
             "bounce_amplitude": random.uniform(0.05, 0.15),
             "bounce_frequency": random.choice([0.3, 0.4, 0.5, 0.6])
         },
+        "lod_medium": f"../assets/Leaves_{tree_type}_medium.ply",
+        "lod_low": f"../assets/Leaves_{tree_type}_low.ply",
         "transform": transform
     }
-
-    # Include existing LOD meshes
-    if tree_type == 1:
-        leaves["lod_medium"] = "../assets/Leaves_1_medium.ply"
-        leaves["lod_low"] = "../assets/Leaves_1_low.ply"
 
     # Create matching trunk
     trunk = {
@@ -179,6 +176,8 @@ for i in range(NUM_CLOUDS):
             "bounce_amplitude": random.uniform(0.1,0.3),
             "bounce_frequency": random.choice([0.1, 0.2, 0.3])
         },
+        "lod_medium": f"../assets/Cloud_{cloud_type}_medium.ply",
+        "lod_low": f"../assets/Cloud_{cloud_type}_low.ply",
         "transform": [
             {"scale": [scale, scale, scale]},
             {"translate": [x,y,z]}

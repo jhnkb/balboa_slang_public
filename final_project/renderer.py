@@ -10,6 +10,8 @@ import numpy as np
 import image
 from PIL import Image
 import os
+from pathlib import Path
+import imageio.v2 as imageio
 
 def interpolate_transformation(transform_keyframes, t):
     # HW 2.4: implement this
@@ -201,7 +203,58 @@ def create_gpu_mesh(
             'render_state': render_state,
             'face_count': len(mesh.faces)
         }
-    
+
+def record_animation(
+    slang_device: spy.Device,
+    color_image: spy.Texture,
+    render_frame,
+    output: str,
+    duration: float,
+    fps: int
+) -> None:
+
+    output = Path(output)
+    frame_count = math.ceil(duration * fps)
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    writer = imageio.get_writer(
+        str(output), fps=fps, codec='libx264',
+        pixelformat='yuv420p', macro_block_size=1
+    )
+
+    with writer:
+        for frame in range(frame_count):
+            t = frame / fps
+
+            command_encoder = slang_device.create_command_encoder()
+
+            render_frame(command_encoder, t)
+
+            submission = slang_device.submit_command_buffer(
+                command_encoder.finish()
+            )
+            slang_device.wait_for_submit(submission)
+
+            rgb = color_image.to_numpy()[:, :, :3]
+            rgb = np.clip(rgb, 0.0, 1.0)
+
+            # sRGB conversion
+            rgb = np.where(
+                rgb <= 0.0031308,
+                12.92 * rgb,
+                1.055 * np.power(rgb, 1.0 / 2.4) - 0.055
+            )
+
+            rgb = np.ascontiguousarray(
+                (rgb * 255.0 + 0.5).astype(np.uint8)
+            )
+
+            writer.append_data(rgb)
+
+            print(f"Frame {frame + 1}/{frame_count}")
+
+    print(f"Saved {output}")    
 
 def render(args):
     slang_device = spy.create_device()
@@ -495,7 +548,17 @@ def render(args):
 
         render_pass.end()
 
-    if args.output == None:
+    if args.output is not None and str(args.output).endswith(".mp4"):
+        record_animation(
+            slang_device,
+            color_image,
+            render_frame,
+            args.output,
+            scene.duration,
+            30
+        )
+
+    elif args.output == None:
         app = window.App(slang_device, color_image)
         vars = {'time': 0.0}
         def update(t, vars):
