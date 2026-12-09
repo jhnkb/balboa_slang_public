@@ -175,21 +175,9 @@ mesh = trimesh.load_mesh(sys.argv[1], process=False)
 vertices = mesh.vertices.copy()
 faces = mesh.faces.copy()
 
-print("Original vertices:", len(vertices))
-print("Original faces:", len(faces))
-
 target_faces = int(len(faces) * float(sys.argv[2]))
 
-start = time.perf_counter()
-
 new_vertices, new_faces = simplify_mesh(vertices, faces, target_faces)
-
-end = time.perf_counter()
-
-print(f"Simplification time: {end - start:.2f} seconds")
-
-print("Simplified vertices:", len(new_vertices))
-print("Simplified faces:", len(new_faces))
 
 simplified_mesh = trimesh.Trimesh(
     vertices=new_vertices,
@@ -198,8 +186,5 @@ simplified_mesh = trimesh.Trimesh(
 )
 
 simplified_mesh.remove_unreferenced_vertices()
-
-print("Final vertices:", len(simplified_mesh.vertices))
-print("Final faces:", len(simplified_mesh.faces))
 
 simplified_mesh.export(sys.argv[3])

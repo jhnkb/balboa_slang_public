@@ -10,7 +10,7 @@
   "transform": [
         {
     "lookat": {
-        "position": [0, 4, 20],
+        "position": [0, 1, 20],
         "target": [0, 1, 0],
         "up": [0, 1, 0]
             }
@@ -28,22 +28,24 @@
   ],
   "objects": [
     {
-      "filename": "../assets/Mountain_1.ply",
+      "filename": "../assets/Leaves_1_low.ply",
       "material": {
-        "Kd": [0.698, 0.659, 0.780],
+        "Kd": [0.902, 0.631, 0.239],
         "Ks": [0.0, 0.0, 0.0],
         "exponent": 64.0,
-        "outline_thickness": 0.03
-      }
+        "outline_thickness": 0
+      },
+      "transform":[{"scale": [3,3,3]}]
     },
     {
-      "filename": "../assets/Snowcap_1.ply",
+      "filename": "../assets/Trunk_1.ply",
       "material": {
         "Kd": [0.878, 0.910, 0.961],
         "Ks": [0.0, 0.0, 0.0],
         "exponent": 64.0,
-        "outline_thickness": 0.02
-      }
+        "outline_thickness": 0
+      },
+      "transform":[{"scale": [3,3,3]}]
     }
   ]
 }

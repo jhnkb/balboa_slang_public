@@ -48,7 +48,7 @@ grass_colors = [
     [0.710, 0.796, 0.463]   # Spring green
 ]
 
-with open("final_project/scenes/strawberry_world.json", "r") as f:
+with open("final_project/scenes/base.json", "r") as f:
     scene = json.load(f)
 
 scene["camera"]["resolution"] = [1920, 1080]
@@ -65,7 +65,7 @@ for obj in scene["objects"]:
             if "translate" in transform:
                 transform["translate"][1] += 5.0
 
-# Remove existing trees and clouds
+# remove existing trees and clouds
 scene["objects"] = [
     obj for obj in scene["objects"]
     if "Leaves_" not in obj["filename"]
@@ -80,7 +80,7 @@ positions = []
 
 for i in range(NUM_TREES):
 
-    # Randomly select a tree model
+    # randomly select a tree model
     tree_type = random.randint(1, 3)
 
     for attempt in range(1000):
@@ -112,7 +112,7 @@ for i in range(NUM_TREES):
 
     positions.append((x, z))
 
-    # Random size
+    # random size
     scale = random.uniform(0.7, 1.5)
 
     if tree_type == 2:
@@ -120,7 +120,7 @@ for i in range(NUM_TREES):
     else:
         y = 1.0
 
-    # Random foliage color
+    # random foliage color
     color = random.choice(colors)
 
     transform = [
@@ -128,7 +128,7 @@ for i in range(NUM_TREES):
         {"translate": [x, y, z]}
     ]
 
-    # Create foliage
+    # create foliage
     leaves = {
         "filename": f"../assets/Leaves_{tree_type}.ply",
         "material": {
@@ -239,13 +239,6 @@ for i in range(NUM_GRASS):
 
     scene["objects"].append(grass)
 
-
-
-
-
-# Export the new scene
+# export the new scene
 with open("final_project/scenes/forest.json", "w") as f:
     json.dump(scene, f, indent=2)
-
-print(f"Generated {NUM_TREES} trees!")
-print(f"Total mesh objects: {len(scene['objects'])}")

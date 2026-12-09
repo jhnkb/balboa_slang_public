@@ -67,8 +67,7 @@ float4 fragment_main(VertexOutput input) : SV_Target {
 
     float3 Kd = Kd_texture.Sample(Kd_sampler, uv).rgb;
 
-    // calculate ambient
-    float3 Ca = 0.2 * Kd;
+
 
     // calculate diffuse
     // float3 Cd = Kd * light_color * max(0,dot(n, l));
@@ -83,6 +82,9 @@ float4 fragment_main(VertexOutput input) : SV_Target {
     intensity = ceil(intensity * bands) / bands;
 
     float3 Cd = Kd * light_color * intensity;
+
+    // calculate ambient
+    float3 Ca = 0.2 * Kd;
 
     // calculate specular
 
